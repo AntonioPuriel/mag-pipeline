@@ -26,7 +26,7 @@ import re
 import shutil
 import sys
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 # table name -> (folder under the results, file name pattern). Keep in sync
 # with `known` in workflow.onComplete (nextflow.config):
@@ -58,6 +58,8 @@ TABLES = [
     ("hadeg_per_sample",     "08_contigs/profiles",      r"hadeg_per_sample\.tsv(\.gz)?"),
     ("singlem",              "09_singlem",               r"singlem_profiles_with_extras\.tsv(\.gz)?"),
     ("singlem_per_sample",   "09_singlem/profiles",      r".+\.singlem\.tsv(\.gz)?"),
+    ("singlem_otus",         "09_singlem",               r"singlem_otu_table\.tsv(\.gz)?"),
+    ("singlem_archives",     "09_singlem/otu_tables",    r".+\.otu\.json(\.gz)?"),
     ("mag_tree_msa",         "06_taxonomy/mag_tree",     r".+\.user_msa\.fasta(\.gz)?"),
 ]
 
@@ -68,9 +70,10 @@ NESTED = [
     ("gtdbtk_trees",         "06_taxonomy/gtdbtk",       r"[^/]+/classify/[^/]+\.tree"),
 ]
 
-# Left out of report/: one row per contig (GB in large runs), and the GTDB-Tk
-# alignments and placement trees (thousands of reference genomes)
-EXCLUDED_FROM_REPORT = ["depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees"]
+# Left out of report/: one row per contig (GB in large runs), the GTDB-Tk
+# alignments and placement trees (thousands of reference genomes) and the
+# SingleM archive OTU tables (with the read names)
+EXCLUDED_FROM_REPORT = ["depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees", "singlem_archives"]
 
 # Labels of run_info.txt -> keys of `databases` in the manifest
 DATABASE_KEYS = {

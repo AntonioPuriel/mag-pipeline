@@ -59,10 +59,10 @@ workflow {
     def run_contigs = params.workflow in ['contigs', 'both']
 
     if (!run_mags) {
-        def ignored = ['refine', 'dereplicate', 'mimag', 'gunc_exclude'].findAll { params[it] } +
-                      ['gtdbtk_db', 'gunc_db'].findAll { params[it] }
+        def ignored = ['refine', 'dereplicate', 'mimag', 'gunc_exclude'].findAll { p -> params[p] } +
+                      ['gtdbtk_db', 'gunc_db'].findAll { p -> params[p] }
         if (ignored) {
-            log.warn "--workflow contigs: ${ignored.collect { '--' + it }.join(', ')} only act on MAGs and are ignored"
+            log.warn "--workflow contigs: ${ignored.collect { p -> '--' + p }.join(', ')} only act on MAGs and are ignored"
         }
     }
     if (params.cat_db && !run_contigs) {
@@ -100,7 +100,7 @@ workflow {
         log.info "--map_all_samples has no effect with --assembly_mode coassembly: every sample is already mapped"
     }
 
-    def binners = params.binners.toString().tokenize(',').collect { it.trim() }
+    def binners = params.binners.toString().tokenize(',').collect { b -> b.trim() }
     def unknown_binners = binners - ['concoct', 'metabat2']
     if (!binners || unknown_binners) {
         error "--binners must be a comma-separated list of: concoct, metabat2 (got '${params.binners}')"
@@ -123,8 +123,8 @@ workflow {
             tuple(row.sample, file(row.fastq_1, checkIfExists: true), file(row.fastq_2, checkIfExists: true), row.group ?: 'all')
         }
 
-    reads_ch      = samplesheet.map { sample, r1, r2, group -> tuple(sample, r1, r2) }
-    sample_groups = samplesheet.map { sample, r1, r2, group -> tuple(sample, group) }
+    reads_ch      = samplesheet.map { sample, r1, r2, _group -> tuple(sample, r1, r2) }
+    sample_groups = samplesheet.map { sample, _r1, _r2, group -> tuple(sample, group) }
 
     // ---- Quality control ----
     // --skip_fastp: the samplesheet already points to trimmed reads
@@ -144,18 +144,18 @@ workflow {
         assembly_input = trimmed
             .toSortedList { a, b -> a[0] <=> b[0] }
             .map { samples ->
-                tuple('coassembly', samples.collect { it[1] }, samples.collect { it[2] })
+                tuple('coassembly', samples.collect { s -> s[1] }, samples.collect { s -> s[2] })
             }
     } else if (params.assembly_mode == 'group') {
         // one co-assembly per value of the group column
         assembly_input = trimmed
             .map { sample, r1, r2, group -> tuple(group, sample, r1, r2) }
             .groupTuple(sort: { a, b -> a.toString() <=> b.toString() })
-            .map { group, samples, r1s, r2s -> tuple(group, r1s, r2s) }
+            .map { group, _samples, r1s, r2s -> tuple(group, r1s, r2s) }
     } else {
         // one assembly per sample
         assembly_input = trimmed
-            .map { sample, r1, r2, group -> tuple(sample, [r1], [r2]) }
+            .map { sample, r1, r2, _group -> tuple(sample, [r1], [r2]) }
     }
 
     // ---- Assembly and contig filtering ----
@@ -169,16 +169,16 @@ workflow {
     // while each BAM still exists
     if (run_mags && 'concoct' in binners) {
         CONCOCT_CUTUP(FILTER_CONTIGS.out.contigs)
-        beds = CONCOCT_CUTUP.out.cutup.map { id, fa, bed -> tuple(id, bed) }
+        beds = CONCOCT_CUTUP.out.cutup.map { id, _fa, bed -> tuple(id, bed) }
     } else {
         no_bed = file("${projectDir}/assets/NO_FILE")
-        beds   = FILTER_CONTIGS.out.contigs.map { id, contigs -> tuple(id, no_bed) }
+        beds   = FILTER_CONTIGS.out.contigs.map { id, _contigs -> tuple(id, no_bed) }
     }
 
     // id, index, bed
     index_bed = BOWTIE2_BUILD.out.index.join(beds)
 
-    reads_for_mapping = trimmed.map { sample, r1, r2, group -> tuple(sample, r1, r2) }
+    reads_for_mapping = trimmed.map { sample, r1, r2, _group -> tuple(sample, r1, r2) }
 
     if (params.assembly_mode == 'coassembly' || params.map_all_samples) {
         // every sample is mapped against every assembly: more coverage
@@ -206,7 +206,7 @@ workflow {
     if (params.assembly_mode == 'coassembly' || params.map_all_samples) {
         // every sample against every assembly
         n_expected = FILTER_CONTIGS.out.contigs
-            .map { id, contigs -> id }
+            .map { id, _contigs -> id }
             .combine(samplesheet.count())
     } else if (params.assembly_mode == 'group') {
         // the samples of each group against their own co-assembly
@@ -216,7 +216,7 @@ workflow {
             .map { group, samples -> tuple(group, samples.size()) }
     } else {
         // each sample against its own assembly
-        n_expected = FILTER_CONTIGS.out.contigs.map { id, contigs -> tuple(id, 1) }
+        n_expected = FILTER_CONTIGS.out.contigs.map { id, _contigs -> tuple(id, 1) }
     }
 
     // ---- Contig coverage per assembly (input for binning) ----
@@ -224,7 +224,7 @@ workflow {
     // sorted by name so that merged columns keep the same order in every run
     MERGE_DEPTHS(
         MAP_DEPTH.out.depth
-            .map { id, sample, depth -> tuple(id, depth) }
+            .map { id, _sample, depth -> tuple(id, depth) }
             .combine(n_expected, by: 0)
             .map { id, depth, n -> tuple(groupKey(id, n), depth) }
             .groupTuple(sort: true)
@@ -247,7 +247,7 @@ workflow {
         if ('concoct' in binners) {
             MERGE_CONCOCT_COV(
                 MAP_DEPTH.out.concoct_cov
-                    .map { id, sample, cov -> tuple(id, cov) }
+                    .map { id, _sample, cov -> tuple(id, cov) }
                     .combine(n_expected, by: 0)
                     .map { id, cov, n -> tuple(groupKey(id, n), cov) }
                     .groupTuple(sort: true)
@@ -256,7 +256,7 @@ workflow {
             // id, contigs, cutup_fa, coverage
             CONCOCT(
                 FILTER_CONTIGS.out.contigs
-                    .join(CONCOCT_CUTUP.out.cutup.map { id, fa, bed -> tuple(id, fa) })
+                    .join(CONCOCT_CUTUP.out.cutup.map { id, fa, _bed -> tuple(id, fa) })
                     .join(MERGE_CONCOCT_COV.out.coverage)
             )
             bins_ch = bins_ch.mix(CONCOCT.out.bins)
@@ -265,7 +265,7 @@ workflow {
         // ---- Bin refinement (optional) ----
         if (params.refine) {
             dastool_input = FILTER_CONTIGS.out.contigs
-                .join(bins_ch.map { id, binner, dir -> tuple(id, dir) }.groupTuple(size: binners.size()))
+                .join(bins_ch.map { id, _binner, dir -> tuple(id, dir) }.groupTuple(size: binners.size()))
 
             DAS_TOOL(dastool_input)
             final_bins = DAS_TOOL.out.bins
@@ -275,13 +275,13 @@ workflow {
             all_bins   = bins_ch
         }
 
-        BIN_SUMMARY(all_bins.map { id, binner, dir -> dir }.collect())
+        BIN_SUMMARY(all_bins.map { _id, _binner, dir -> dir }.collect())
 
         // Contig-to-bin map and coverage of every MAG in every sample, the input
         // for abundance figures downstream
         MAG_ABUNDANCE(
-            all_bins.map { id, binner, dir -> dir }.collect(),
-            depth_ch.map { id, depth -> depth }.collect()
+            all_bins.map { _id, _binner, dir -> dir }.collect(),
+            depth_ch.map { _id, depth -> depth }.collect()
         )
 
         // Bins passed to taxonomy and annotation: all final bins, or only the
@@ -295,7 +295,7 @@ workflow {
         if (params.gunc_db) {
             gunc_db = file(params.gunc_db, checkIfExists: !workflow.stubRun)
             GUNC(final_bins, gunc_db)
-            gunc_reports = GUNC.out.report.map { id, binner, report -> report }
+            gunc_reports = GUNC.out.report.map { _id, _binner, report -> report }
         }
 
         // ---- MAG quality ----
@@ -305,14 +305,14 @@ workflow {
                 : file("${projectDir}/assets/NO_FILE")
 
             CHECKM2(final_bins, checkm2_db)
-            checkm2_reports = CHECKM2.out.report.map { id, binner, report -> report }
+            checkm2_reports = CHECKM2.out.report.map { _id, _binner, report -> report }
             reports = checkm2_reports
 
             // ---- Dereplication (optional): one representative per cluster ----
             // Runs once, when the bins and CheckM2 reports of every assembly are ready
             if (params.dereplicate) {
                 GALAH(
-                    final_bins.map { id, binner, dir -> dir }.collect(),
+                    final_bins.map { _id, _binner, dir -> dir }.collect(),
                     reports.collect(),
                     params.gunc_db ? gunc_reports.collect() : file("${projectDir}/assets/NO_FILE")
                 )
@@ -325,14 +325,14 @@ workflow {
             if (params.gtdbtk_db) {
                 gtdbtk_db = file(params.gtdbtk_db, checkIfExists: !workflow.stubRun)
                 GTDB_TK(annotation_bins, gtdbtk_db)
-                gtdbtk_reports = GTDB_TK.out.summary.map { id, binner, summary -> summary }
+                gtdbtk_reports = GTDB_TK.out.summary.map { _id, _binner, summary -> summary }
                 reports = reports.mix(gtdbtk_reports)
 
                 // ---- De novo tree of every final genome (optional) ----
                 // GTDB-Tk does not align the genomes it assigns by ANI, so its
                 // own trees miss them: identify + align --skip_gtdb_refs + infer
                 if (params.mag_tree) {
-                    MAG_TREE(annotation_bins.map { id, binner, dir -> dir }.collect(), gtdbtk_db)
+                    MAG_TREE(annotation_bins.map { _id, _binner, dir -> dir }.collect(), gtdbtk_db)
                 }
             }
 
@@ -347,8 +347,8 @@ workflow {
                 MIMAG_QUALITY(
                     BIN_SUMMARY.out.tsv,
                     checkm2_reports.collect(),
-                    BARRNAP.out.summary.map { id, binner, tsv -> tsv }.collect(),
-                    TRNASCAN.out.summary.map { id, binner, tsv -> tsv }.collect(),
+                    BARRNAP.out.summary.map { _id, _binner, tsv -> tsv }.collect(),
+                    TRNASCAN.out.summary.map { _id, _binner, tsv -> tsv }.collect(),
                     params.gunc_db   ? gunc_reports.collect()   : no_file,
                     params.gtdbtk_db ? gtdbtk_reports.collect() : no_file
                 )
@@ -371,7 +371,7 @@ workflow {
 
             EGGNOG_MAPPER(PRODIGAL.out.proteins, eggnog_db)
             FUNCTIONAL_SUMMARY(
-                EGGNOG_MAPPER.out.annotations.map { id, binner, ann -> ann }.collect(),
+                EGGNOG_MAPPER.out.annotations.map { _id, _binner, ann -> ann }.collect(),
                 PRODIGAL.out.counts.collect()
             )
         }
@@ -387,12 +387,12 @@ workflow {
             if (params.canthyd_db) {
                 canthyd_hmm = file(params.canthyd_db, checkIfExists: !workflow.stubRun)
                 CANTHYD(PRODIGAL.out.proteins, canthyd_hmm)
-                canthyd_hits = CANTHYD.out.hits.map { id, binner, tsv -> tsv }.collect()
+                canthyd_hits = CANTHYD.out.hits.map { _id, _binner, tsv -> tsv }.collect()
             }
             if (params.hadeg_db) {
                 hadeg_dir = file(params.hadeg_db, checkIfExists: !workflow.stubRun)
                 HADEG(PRODIGAL.out.proteins, hadeg_dir)
-                hadeg_hits = HADEG.out.hits.map { id, binner, tsv -> tsv }.collect()
+                hadeg_hits = HADEG.out.hits.map { _id, _binner, tsv -> tsv }.collect()
             }
 
             HYDROCARBON_SUMMARY(canthyd_hits, hadeg_hits)
@@ -410,15 +410,15 @@ workflow {
 
         // ---- Non-redundant gene catalog of all assemblies ----
         GENE_CATALOG(
-            PRODIGAL_CONTIGS.out.genes.map { id, faa, fna -> fna }.collect(),
-            PRODIGAL_CONTIGS.out.genes.map { id, faa, fna -> faa }.collect()
+            PRODIGAL_CONTIGS.out.genes.map { _id, _faa, fna -> fna }.collect(),
+            PRODIGAL_CONTIGS.out.genes.map { _id, faa, _fna -> faa }.collect()
         )
 
         // ---- Abundance: each gene takes the depth of its contig ----
         // The depth tables are those of binning: no new mapping
         GENE_ABUNDANCE(
             GENE_CATALOG.out.clusters,
-            depth_ch.map { id, depth -> depth }.collect()
+            depth_ch.map { _id, depth -> depth }.collect()
         )
 
         // ---- Function of the catalog genes, in pieces ----
@@ -436,15 +436,15 @@ workflow {
 
             if (params.eggnog_db) {
                 EGGNOG_GENES(catalog_chunks, file(params.eggnog_db, checkIfExists: !workflow.stubRun))
-                eggnog_genes = EGGNOG_GENES.out.annotations.map { id, chunk, ann -> ann }.collect()
+                eggnog_genes = EGGNOG_GENES.out.annotations.map { _id, _chunk, ann -> ann }.collect()
             }
             if (params.canthyd_db) {
                 CANTHYD_GENES(catalog_chunks, file(params.canthyd_db, checkIfExists: !workflow.stubRun))
-                canthyd_genes = CANTHYD_GENES.out.hits.map { id, chunk, tsv -> tsv }.collect()
+                canthyd_genes = CANTHYD_GENES.out.hits.map { _id, _chunk, tsv -> tsv }.collect()
             }
             if (params.hadeg_db) {
                 HADEG_GENES(catalog_chunks, file(params.hadeg_db, checkIfExists: !workflow.stubRun))
-                hadeg_genes = HADEG_GENES.out.hits.map { id, chunk, tsv -> tsv }.collect()
+                hadeg_genes = HADEG_GENES.out.hits.map { _id, _chunk, tsv -> tsv }.collect()
             }
         }
 
@@ -452,10 +452,10 @@ workflow {
         cat_tables = no_file
         if (params.cat_db) {
             CAT_CONTIGS(
-                FILTER_CONTIGS.out.contigs.join(PRODIGAL_CONTIGS.out.genes.map { id, faa, fna -> tuple(id, faa) }),
+                FILTER_CONTIGS.out.contigs.join(PRODIGAL_CONTIGS.out.genes.map { id, faa, _fna -> tuple(id, faa) }),
                 file(params.cat_db, checkIfExists: !workflow.stubRun)
             )
-            cat_tables = CAT_CONTIGS.out.classification.map { id, tsv -> tsv }.collect()
+            cat_tables = CAT_CONTIGS.out.classification.map { _id, tsv -> tsv }.collect()
         }
 
         // ---- KO, hydrocarbon marker and taxon x sample tables ----
@@ -466,10 +466,10 @@ workflow {
     // Independent of the assembly: runs with any --workflow
     if (params.singlem_db) {
         SINGLEM(
-            trimmed.map { sample, r1, r2, group -> tuple(sample, r1, r2) },
+            trimmed.map { sample, r1, r2, _group -> tuple(sample, r1, r2) },
             file(params.singlem_db, checkIfExists: !workflow.stubRun)
         )
-        SINGLEM_SUMMARY(SINGLEM.out.profile.collect())
+        SINGLEM_SUMMARY(SINGLEM.out.profile.collect(), SINGLEM.out.otu_table.collect())
     }
 
     // ---- Versions of the tools ----

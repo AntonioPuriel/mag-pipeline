@@ -91,6 +91,10 @@ fraction of each sample directly.
                  profile_stats.tsv (fraction of TPM annotated by each source)
 09_singlem/
 ├── profiles/    <sample>.singlem.tsv
+├── otu_tables/  <sample>.otu.json.gz (archive OTU tables: singlem appraise and renew
+│                without the reads; gunzip first with SingleM 0.21.3)
+├── singlem_otu_table.tsv.gz (OTUs of every sample: gene, sample, sequence,
+│                num_hits, coverage, taxonomy; for diversity)
 └── singlem_<rank>.tsv, singlem_profiles_with_extras.tsv
 ```
 

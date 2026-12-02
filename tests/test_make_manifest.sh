@@ -41,7 +41,7 @@ assert schema_groovy == schema_python, (schema_groovy, schema_python)
 print("tables in sync:", len(groovy), "+", len(groovy_nested), "nested; schema", schema_python)
 EOF
 
-mkdir -p "$res"/{02_assembly,03_mapping,04_binning,05_quality/gunc,06_taxonomy/mag_tree,09_singlem/profiles}
+mkdir -p "$res"/{02_assembly,03_mapping,04_binning,05_quality/gunc,06_taxonomy/mag_tree,09_singlem/profiles,09_singlem/otu_tables}
 mkdir -p "$res"/06_taxonomy/gtdbtk/T0_dastool/{align,classify}
 printf "stage\tn_contigs\nfiltered\t10\n" > "$res/02_assembly/T0.contigs.stats.tsv"
 printf "contigName\tcontigLen\n" > "$res/03_mapping/T0.depth.txt"
@@ -57,6 +57,8 @@ printf ">a\nMK\n" | gzip > "$res/06_taxonomy/gtdbtk/T0_dastool/align/gtdbtk.bac1
 printf "(a,b);\n" > "$res/06_taxonomy/gtdbtk/T0_dastool/classify/gtdbtk.bac120.classify.tree.1.tree"
 printf "not a table\n" > "$res/06_taxonomy/gtdbtk/T0_dastool/align/notes.txt"
 printf "taxonomy\n" > "$res/09_singlem/profiles/s1.singlem.tsv"
+printf "gene\tsample\tsequence\tnum_hits\n" | gzip > "$res/09_singlem/singlem_otu_table.tsv.gz"
+printf '{"otus": []}' | gzip > "$res/09_singlem/otu_tables/s1.otu.json.gz"
 printf "not a table\n" > "$res/05_quality/notes.txt"
 
 cat > "$res/run_info.txt" <<'EOF'
@@ -103,7 +105,7 @@ python3 - "$res" <<'EOF'
 import gzip, json, os, sys
 res = sys.argv[1]
 m = json.load(open(os.path.join(res, "manifest.json")))
-assert m["schema_version"] == "1.1"
+assert m["schema_version"] == "1.2"
 assert m["source"]["written_by"] == "scripts/make_manifest.py"
 assert m["pipeline"] == {"name": "AntonioPuriel/mag-pipeline", "version": "2.0.0",
                          "revision": None, "commit": None, "nextflow": "26.04.6"}, m["pipeline"]
@@ -127,17 +129,21 @@ expected = {
     "gtdbtk_msa": ["06_taxonomy/gtdbtk/T0_dastool/align/gtdbtk.bac120.user_msa.fasta.gz"],
     "gtdbtk_trees": ["06_taxonomy/gtdbtk/T0_dastool/classify/gtdbtk.bac120.classify.tree.1.tree"],
     "singlem_per_sample": ["09_singlem/profiles/s1.singlem.tsv"],
+    "singlem_otus": ["09_singlem/singlem_otu_table.tsv.gz"],
+    "singlem_archives": ["09_singlem/otu_tables/s1.otu.json.gz"],
 }
 assert m["tables"] == expected, m["tables"]
 
 r = json.load(open(os.path.join(res, "report", "manifest.json")))
-assert r["bundle"] == {"excluded": ["depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees"]}, r["bundle"]
-for name in ("depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees"):
+assert r["bundle"] == {"excluded": ["depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees",
+                                    "singlem_archives"]}, r["bundle"]
+for name in ("depth", "contig2bin", "gtdbtk_msa", "gtdbtk_trees", "singlem_archives"):
     assert name not in r["tables"], name
 # The alignment of --mag_tree goes in report/, already gzipped
 assert r["tables"]["mag_tree_msa"] == ["06_taxonomy/mag_tree/bac120.user_msa.fasta.gz"]
 assert r["tables"]["mag_quality"] == ["05_quality/mag_quality.tsv.gz"]
 assert r["tables"]["mag_abundance"] == ["04_binning/mag_abundance.tsv.gz"]  # already gzipped
+assert r["tables"]["singlem_otus"] == ["09_singlem/singlem_otu_table.tsv.gz"]  # already gzipped
 assert r["tables"]["mag_tree"] == ["06_taxonomy/mag_tree/bac120.tree"]      # trees stay as they are
 for files in r["tables"].values():
     for f in files:
