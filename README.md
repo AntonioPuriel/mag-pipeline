@@ -264,7 +264,7 @@ results/
 ├── 08_contigs/     # gene catalog, its annotation and abundance (with --workflow contigs or both)
 │   ├── genes/ catalog/ abundance/ function/ taxonomy/
 │   └── profiles/   # KO, hydrocarbon marker and taxon x sample tables
-├── 09_singlem/     # SingleM profile of every sample (with --singlem_db)
+├── 09_singlem/     # SingleM profile and OTU tables of every sample (with --singlem_db)
 ├── run_info.txt    # pipeline version, command line, parameters and database dates
 ├── manifest.json   # the same as JSON, plus the list of tables of the run (read by magreport)
 └── report/         # summary tables only, gzipped, with their own manifest: copy this folder to read with magreport
@@ -428,6 +428,7 @@ Which version of [magreport](https://github.com/AntonioPuriel/magreport) reads t
 | 2.0.0 | gene catalog profiles (`--workflow contigs` or `both`) and SingleM | ≥ 0.8.0 |
 | 2.1.0 | `manifest.json` (`schema_version` 1.0) and the `report/` folder | ≥ 0.9.0 |
 | 2.2.0 | alignments and trees of GTDB-Tk and `--mag_tree` listed in the manifest (`schema_version` 1.1); the alignment of `--mag_tree` in `report/` | ≥ 0.9.1 |
+| 2.3.0 | SingleM OTU tables: `singlem_otu_table.tsv.gz` (also in `report/`) and the archives in `09_singlem/otu_tables/` (`schema_version` 1.2) | ≥ 0.12.0 for the diversity |
 
 - A newer magreport always reads older runs: without `manifest.json` it finds
   the tables by name, and it reads `run_info.txt` for the methods.

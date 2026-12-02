@@ -56,6 +56,8 @@ sample.
 | `hadeg_per_sample` | `08_contigs/profiles/hadeg_per_sample.tsv` |
 | `singlem` | `09_singlem/singlem_profiles_with_extras.tsv` |
 | `singlem_per_sample` | `09_singlem/profiles/<sample>.singlem.tsv` |
+| `singlem_otus` | `09_singlem/singlem_otu_table.tsv.gz` (OTUs of every sample; since 2.3.0) |
+| `singlem_archives` | `09_singlem/otu_tables/<sample>.otu.json.gz` (archive OTU tables; since 2.3.0; not in `report/`) |
 
 Any of these may also end in `.gz`.
 
@@ -110,7 +112,8 @@ script and `workflow.onComplete` list the same tables.
 |---|---|---|
 | (none: `run_info.txt` only) | ≤ 2.0.0 | all (finds tables by name) |
 | 1.0 | 2.1.0 | ≥ 0.9.0 |
-| 1.1 | ≥ 2.2.0 | ≥ 0.9.1 (0.9.0 reads it with a warning) |
+| 1.1 | 2.2.0 | ≥ 0.9.1 (0.9.0 reads it with a warning) |
+| 1.2 | ≥ 2.3.0 | ≥ 0.9.1 (reads it with a warning until it knows 1.2) |
 
 ## Example
 
