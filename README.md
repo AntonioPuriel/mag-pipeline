@@ -365,6 +365,10 @@ distinct KOs per MAG. eggNOG-mapper only reports the genes it could annotate, so
 the total gene count comes from Prodigal: the annotated fraction is a real
 number, not 100% by construction.
 
+Prodigal predicts the bins in parallel, one per core (8 by default). With
+`--dereplicate`, all the representatives go into a single task, so it gets 8 h,
+and each retry adds 8 h more if your config retries failed tasks.
+
 ## Hydrocarbon degradation genes
 
 Two curated databases look for the genes that let a MAG degrade hydrocarbons,

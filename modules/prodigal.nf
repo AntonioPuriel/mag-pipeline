@@ -1,6 +1,17 @@
+/*
+ * Genes of the final bins (--eggnog_db, --canthyd_db, --hadeg_db).
+ *
+ * Prodigal runs on each bin on its own (-p single trains on that genome), so
+ * the bins are predicted in parallel, one per core. After dereplication one
+ * task holds every representative (671 MAGs in PRJNA1340876: 2 h 25 min one
+ * after another on 2 cores, over the old 2 h limit). The proteins are joined
+ * afterwards in the order of the bin names, so the output is the same as with
+ * a serial run. Time limit: conf/base.config.
+ */
+
 process PRODIGAL {
     tag "${id} ${binner}"
-    label 'process_low'
+    label 'process_medium'
     container 'quay.io/biocontainers/prodigal:2.6.3--h7b50bb2_10'
     publishDir "${params.outdir}/07_function/genes", mode: 'copy'
 
@@ -14,6 +25,15 @@ process PRODIGAL {
 
     script:
     """
+    mkdir -p genes
+
+    # -p single: the bins are genomes, not raw metagenomic contigs.
+    # xargs exits non-zero if any Prodigal fails, and the task fails with it.
+    for fa in ${bins_dir}/*.fa; do
+        [ -e "\$fa" ] && printf '%s\\n' "\$fa"
+    done | xargs -r -P ${task.cpus} -I {} \\
+        sh -c 'prodigal -i "\$1" -a "genes/\$(basename "\$1" .fa).faa" -o /dev/null -p single -q' _ {}
+
     : > ${id}_${binner}.faa
     printf "bin\\tn_genes\\n" > ${id}_${binner}.gene_counts.tsv
 
@@ -21,20 +41,12 @@ process PRODIGAL {
         [ -e "\$fa" ] || continue
         bin=\$(basename "\$fa" .fa)
 
-        # -p single: the bins are genomes, not raw metagenomic contigs
-        prodigal \\
-            -i "\$fa" \\
-            -a "\$bin.faa" \\
-            -d "\$bin.fna" \\
-            -o /dev/null \\
-            -p single \\
-            -q
-
         # Keep the bin of origin in the sequence name: <bin>|<gene>
-        sed "s|^>|>\$bin\\||" "\$bin.faa" >> ${id}_${binner}.faa
-        printf "%s\\t%d\\n" "\$bin" "\$(grep -c '^>' "\$bin.faa")" >> ${id}_${binner}.gene_counts.tsv
-        rm -f "\$bin.faa" "\$bin.fna"
+        sed "s|^>|>\$bin\\||" "genes/\$bin.faa" >> ${id}_${binner}.faa
+        printf "%s\\t%d\\n" "\$bin" "\$(grep -c '^>' "genes/\$bin.faa")" >> ${id}_${binner}.gene_counts.tsv
     done
+
+    rm -rf genes
     """
 
     stub:
