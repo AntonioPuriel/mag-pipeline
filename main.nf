@@ -87,8 +87,9 @@ workflow {
     if (params.dereplicate && params.skip_checkm2) {
         error "--dereplicate needs CheckM2 to choose the best genome of each cluster: remove --skip_checkm2"
     }
-    if (params.mag_tree && !params.gtdbtk_db) {
-        error "--mag_tree needs --gtdbtk_db: the tree is built from the GTDB-Tk marker genes"
+    // The tree is on by default: without GTDB-Tk it is skipped with a warning
+    if (params.mag_tree && !params.gtdbtk_db && run_mags) {
+        log.warn "No tree of the MAGs: --mag_tree needs --gtdbtk_db (the tree is built from the GTDB-Tk marker genes). Give --gtdbtk_db, or --mag_tree false to silence this"
     }
     if (params.mimag && params.skip_checkm2) {
         error "--mimag needs CheckM2 completeness and contamination: remove --skip_checkm2"

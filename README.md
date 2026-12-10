@@ -48,7 +48,7 @@ application of this approach to a system other than the one in the thesis.
 | rRNA and tRNA genes, MIMAG category (optional) | barrnap, tRNAscan-SE | ✅ |
 | Hydrocarbon degradation genes (optional) | CANT-HYD (HMMER), HADEG (DIAMOND) | ✅ |
 | Taxonomic classification (optional) | GTDB-Tk | ✅ |
-| De novo phylogenomic tree of the final genomes (optional, `--mag_tree`) | GTDB-Tk identify/align, FastTree | ✅ |
+| De novo phylogenomic tree of the final genomes (with `--gtdbtk_db`; on by default, `--mag_tree`) | GTDB-Tk identify/align, FastTree | ✅ |
 | Functional annotation (optional) | Prodigal, eggNOG-mapper | ✅ |
 | Contig branch: gene catalog, function, taxonomy and abundance per sample, without binning (`--workflow contigs` or `both`) | Prodigal, MMseqs2, CAT, eggNOG-mapper, CANT-HYD, HADEG | ✅ |
 | Read-based taxonomic profile (optional) | SingleM | ✅ |
@@ -216,7 +216,7 @@ the trade-offs and when to dereplicate. Read it before a large run.
 | `--gtdbtk_db` | – | GTDB-Tk reference data directory (enables taxonomy) |
 | `--gtdbtk_pplacer_cpus` | `1` | Threads for pplacer; more threads multiply memory use |
 | `--gtdbtk_args` | – | Extra flags for `gtdbtk classify_wf` |
-| `--mag_tree` | `false` | Build a de novo tree of the final genomes from the GTDB-Tk marker genes (needs `--gtdbtk_db`) |
+| `--mag_tree` | `true` | Build a de novo tree of the final genomes from the GTDB-Tk marker genes. Runs whenever `--gtdbtk_db` is given (without it, a warning and no tree); `--mag_tree false` skips it |
 | `--eggnog_db` | – | eggNOG-mapper data directory (enables functional annotation) |
 | `--eggnog_dbmem` | `false` | Load the eggNOG database in RAM (~45 GB, much faster) |
 | `--eggnog_args` | – | Extra flags for `emapper.py` |
@@ -429,6 +429,7 @@ Which version of [magreport](https://github.com/AntonioPuriel/magreport) reads t
 | 2.1.0 | `manifest.json` (`schema_version` 1.0) and the `report/` folder | ≥ 0.9.0 |
 | 2.2.0 | alignments and trees of GTDB-Tk and `--mag_tree` listed in the manifest (`schema_version` 1.1); the alignment of `--mag_tree` in `report/` | ≥ 0.9.1 |
 | 2.3.0 | SingleM OTU tables: `singlem_otu_table.tsv.gz` (also in `report/`) and the archives in `09_singlem/otu_tables/` (`schema_version` 1.2) | ≥ 0.12.0 for the diversity |
+| 2.4.0 | `--mag_tree` on by default: every run with `--gtdbtk_db` has `bac120.tree` (same files as before) | ≥ 0.6.0 |
 
 - A newer magreport always reads older runs: without `manifest.json` it finds
   the tables by name, and it reads `run_info.txt` for the methods.
@@ -452,7 +453,8 @@ genomes were missing from them.
 
 ### De novo tree of the genomes
 
-`--mag_tree` builds a tree of every final genome (the dereplicated
+`--mag_tree` (on by default since 2.4.0; it runs whenever `--gtdbtk_db` is
+given) builds a tree of every final genome (the dereplicated
 representatives with `--dereplicate`): GTDB-Tk finds its marker genes
 (`identify`), aligns them without the GTDB reference genomes (`align
 --skip_gtdb_refs`) and FastTree infers the tree (`infer`, WAG + Gamma). There
