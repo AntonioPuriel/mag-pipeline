@@ -128,6 +128,19 @@ process {
 }
 ```
 
+CONCOCT is the slowest binner on large assemblies: with ~640,000 contigs of
+at least 1500 bp, each of its 500 iterations (the default) took ~9 minutes on
+32 cores, ~75 h per assembly. Extra CONCOCT options go in `ext.args`; for
+example, to cap the iterations:
+
+```groovy
+process {
+    withName: 'CONCOCT' {
+        ext.args = '--iterations 200'
+    }
+}
+```
+
 Two more things that matter on a quota-limited cluster:
 
 - When a run is interrupted, Nextflow keeps the work directories of the tasks
