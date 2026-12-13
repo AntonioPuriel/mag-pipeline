@@ -22,7 +22,7 @@ process CONCOCT {
         --coverage_file ${coverage} \\
         --length_threshold ${params.min_contig_length} \\
         --threads ${task.cpus} \\
-        --seed 42 \\
+        --seed 42 ${task.ext.args ?: ''} \\
         --basename concoct_out/
 
     # 2. Merge the pieces back into their original contigs
