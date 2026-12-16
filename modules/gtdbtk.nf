@@ -1,7 +1,7 @@
 process GTDB_TK {
     tag "${id} ${binner}"
     label 'process_high_memory'
-    container 'quay.io/biocontainers/gtdbtk:2.4.0--pyhdfd78af_2'
+    container 'quay.io/biocontainers/gtdbtk:2.9.0--pyhdfd78af_0'
     // The GTDB-Tk alignments and trees go to 06_taxonomy/gtdbtk/<id>_<binner>/:
     // their names are fixed by GTDB-Tk, so each bin set needs its own folder
     publishDir "${params.outdir}/06_taxonomy", mode: 'copy',
@@ -22,6 +22,10 @@ process GTDB_TK {
     tuple val("${task.process}"), val('gtdbtk'), eval("gtdbtk --version 2>&1 | grep -m1 -i version | grep -oE '[0-9]+(\\.[0-9]+)+[0-9a-z.-]*' | head -n1 || true"), topic: versions
 
     script:
+    // gPlace memory limit: --gtdbtk_gplace_max_memory, or 85% of the task memory
+    // (the rest is for GTDB-Tk itself); a plain number is GiB
+    def gplace_mem = params.gtdbtk_gplace_max_memory ?:
+        (task.memory ? "${Math.max(1L, (task.memory.toGiga() * 85).intdiv(100))}G" : '64G')
     """
     export GTDBTK_DATA_PATH=\$(readlink -f ${db})
 
@@ -40,12 +44,22 @@ process GTDB_TK {
         ani_screen="--skip_ani_screen"
     fi
 
+    # Placement: GTDB-Tk 2.8+ places genomes with gPlace, which can work tile by
+    # tile under a memory limit (the R232 bacterial tree needs ~304 GiB at once
+    # with 16 CPUs); older versions use pplacer, whose memory grows with threads
+    placement=""
+    if gtdbtk classify_wf --help 2>&1 | grep -q -- "--gplace_max_memory"; then
+        placement="--gplace_cpus ${task.cpus} --gplace_max_memory ${gplace_mem}"
+    elif gtdbtk classify_wf --help 2>&1 | grep -q -- "--pplacer_cpus"; then
+        placement="--pplacer_cpus ${params.gtdbtk_pplacer_cpus}"
+    fi
+
     gtdbtk classify_wf \\
         --genome_dir ${bins_dir} \\
         --extension fa \\
         --out_dir gtdbtk_out \\
         --cpus ${task.cpus} \\
-        --pplacer_cpus ${params.gtdbtk_pplacer_cpus} \\
+        \$placement \\
         \$ani_screen \\
         ${params.gtdbtk_args}
 
