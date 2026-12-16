@@ -227,7 +227,8 @@ the trade-offs and when to dereplicate. Read it before a large run.
 | `--gunc_exclude` | `false` | Leave genomes that GUNC flags as chimeric out of dereplication |
 | `--mimag` | `false` | Search rRNA (barrnap) and tRNA (tRNAscan-SE) genes and write `mimag_quality.tsv` with the MIMAG category of each genome |
 | `--gtdbtk_db` | – | GTDB-Tk reference data directory (enables taxonomy) |
-| `--gtdbtk_pplacer_cpus` | `1` | Threads for pplacer; more threads multiply memory use |
+| `--gtdbtk_gplace_max_memory` | 85% of the task memory | Memory limit for gPlace (GTDB-Tk 2.8 and later), e.g. `136G`; above it gPlace places the tree tile by tile |
+| `--gtdbtk_pplacer_cpus` | `1` | Threads for pplacer (GTDB-Tk 2.7 and older); more threads multiply memory use |
 | `--gtdbtk_args` | – | Extra flags for `gtdbtk classify_wf` |
 | `--mag_tree` | `true` | Build a de novo tree of the final genomes from the GTDB-Tk marker genes. Runs whenever `--gtdbtk_db` is given (without it, a warning and no tree); `--mag_tree false` skips it |
 | `--eggnog_db` | – | eggNOG-mapper data directory (enables functional annotation) |
@@ -456,13 +457,22 @@ Which version of [magreport](https://github.com/AntonioPuriel/magreport) reads t
 
 ## Taxonomy
 
-Taxonomic classification is optional because the GTDB-Tk reference data is ~100 GB and `pplacer` needs more than 100 GB of RAM. Pass `--gtdbtk_db /path/to/gtdb/release` to enable it; the `process_high_memory` label lets you send only this step to a large-memory partition. The resulting ranks are added to `mag_quality.tsv`, which reports `NA` when taxonomy is not run.
+Taxonomic classification is optional because the GTDB-Tk reference data is ~100 GB and placing genomes in the reference tree needs a large-memory node. Pass `--gtdbtk_db /path/to/gtdb/release` to enable it; the `process_high_memory` label lets you send only this step to a large-memory partition. The resulting ranks are added to `mag_quality.tsv`, which reports `NA` when taxonomy is not run.
 
 GTDB-Tk's own alignments and placement trees are published in
 `06_taxonomy/gtdbtk/<set>/`. They do not include every genome: in GTDB-Tk 2.7,
 which has no `--skip_ani_screen`, genomes assigned to a known species by ANI
 (skani) are classified without being aligned or placed. In the Marine Honour case study, 37 of 280 bacterial
-genomes were missing from them.
+genomes were missing from them. GTDB-Tk 2.9.0 can place them too with
+`--gtdbtk_args '--place_species'`.
+
+The container and the Pyrene profile use GTDB-Tk 2.9.0 (since mag-pipeline
+2.6.0) with the GTDB R232 reference data. It places genomes with gPlace instead
+of pplacer: for R232 it estimates ~304 GiB for the bacterial tree with 16 CPUs,
+so the step gives gPlace 85% of the task memory (`--gtdbtk_gplace_max_memory`)
+and gPlace places the tree tile by tile within that limit. Older GTDB-Tk
+versions still work: the step passes `--pplacer_cpus` when the installed
+version has it.
 
 ### De novo tree of the genomes
 
@@ -472,7 +482,7 @@ representatives with `--dereplicate`): GTDB-Tk finds its marker genes
 (`identify`), aligns them without the GTDB reference genomes (`align
 --skip_gtdb_refs`) and FastTree infers the tree (`infer`, WAG + Gamma). There
 is one tree per marker set, `bac120` for bacteria and `ar53` for archaea; a
-domain with fewer than 3 genomes gets no tree. The step does not run pplacer,
+domain with fewer than 3 genomes gets no tree. The step does not place genomes in the reference tree,
 so it needs far less memory than classification.
 
 `06_taxonomy/mag_tree/` holds `bac120.tree` (and `ar53.tree`), the alignment

@@ -20,7 +20,7 @@
 
 process MAG_TREE {
     label 'process_medium'
-    container 'quay.io/biocontainers/gtdbtk:2.4.0--pyhdfd78af_2'
+    container 'quay.io/biocontainers/gtdbtk:2.9.0--pyhdfd78af_0'
     publishDir "${params.outdir}/06_taxonomy", mode: 'copy'
 
     input:
